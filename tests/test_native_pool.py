@@ -67,3 +67,20 @@ def test_backend_missing_studies_yaml_fails_closed(tmp_path):
     with pytest.raises(NativePoolError) as exc:
         be.pool(_pico("does_not_exist"))
     assert "no study-level data" in str(exc.value).lower()
+
+
+def test_prediction_interval_uses_t_k_minus_1_at_k2():
+    """PI must use t_{k-1} (Handbook v6.5); t_{k-2} is undefined at k=2.
+
+    Heterogeneous two-study pool so tau2 > 0 and the PI is not simply the CI.
+    """
+    from scipy import stats
+
+    studies = [Study("A", 0.5, 0.10, None), Study("B", 1.2, 0.10, None)]
+    r = _pool_random_effects(studies, scale="HR")
+    assert r["tau2"] > 0
+    half_log = (math.log(r["pi_high"]) - math.log(r["pi_low"])) / 2
+    # re-derive se_re from tau2: weights 1/(v+tau2), equal v here
+    se_re = math.sqrt((0.10 ** 2 + r["tau2"]) / 2)
+    expected = stats.t.ppf(0.975, df=1) * math.sqrt(r["tau2"] + se_re ** 2)
+    assert half_log == pytest.approx(expected, rel=1e-9)

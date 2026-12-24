@@ -4,7 +4,7 @@ Implements random-effects meta-analysis with:
 - DerSimonian-Laird (DL) tau² estimator (default for k >= 10)
 - REML fallback for k < 10 (per advanced-stats.md: don't use DL for k<10)
 - HKSJ small-sample CI with Q/(k-1) floor
-- Prediction interval with t_{k-2}
+- Prediction interval with t_{k-1} (Cochrane Handbook v6.5; IntHout-2016 t_{k-2} superseded)
 
 Ratio scales (HR, OR, RR) pool log effects and back-transform.
 Difference scales (MD, SMD, RD) pool natively.
@@ -126,7 +126,7 @@ def _single_study_result(s: Study, scale: str) -> dict:
 
 
 def _pool_random_effects(studies: list[Study], scale: str) -> dict:
-    """DL random-effects pool with Q/(k-1) HKSJ floor and t_{k-2} PI."""
+    """DL random-effects pool with Q/(k-1) HKSJ floor and t_{k-1} PI."""
     k = len(studies)
     if scale in _RATIO_SCALES:
         y = np.array([math.log(s.effect) for s in studies])
@@ -156,9 +156,9 @@ def _pool_random_effects(studies: list[Study], scale: str) -> dict:
     ci_low_log = mu_re - t_crit * se_hksj
     ci_high_log = mu_re + t_crit * se_hksj
 
-    # Prediction interval: t_{k-2} per advanced-stats.md
-    if k >= 3:
-        t_pi = float(stats.t.ppf(0.975, df=k - 2))
+    # Prediction interval: t_{k-1} (Handbook v6.5); defined for k >= 2 (t_{k-2} is undefined at k=2)
+    if k >= 2:
+        t_pi = float(stats.t.ppf(0.975, df=k - 1))
         pi_se = math.sqrt(tau2_dl + se_re ** 2)
         pi_low_log = mu_re - t_pi * pi_se
         pi_high_log = mu_re + t_pi * pi_se
